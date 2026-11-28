@@ -527,7 +527,7 @@
 
       <!-- ===== Kendala umum ===== -->
       <section class="section">
-        <h2>Kendala Umum &amp; Cara Mengeceknya</h2>
+        <h2>Kendala Umum dan Cara Mengeceknya</h2>
         <p class="sub">Tiga hal yang paling sering membuat praktikum seperti ini gagal di VM sungguhan.</p>
         <div class="trouble-grid">
           <article class="trouble-card">
@@ -657,7 +657,7 @@
           ]),
           steps: [
             {
-              title: "Menyiapkan target iSCSI & mencatat alamat IP",
+              title: "Menyiapkan target iSCSI dan mencatat alamat IP",
               desc: "Server storage sudah menyiapkan satu target iSCSI berisi disk virtual 10 GB. Catat alamat IP server dan nama target (IQN) di bawah ini, lalu pastikan server dapat dijangkau dari VM dan port iSCSI-nya terbuka.",
               info: "Server storage : 192.168.56.10\nPort iSCSI      : 3260\nTarget (IQN)    : iqn.2026-11.lab.storage:disk1\nUkuran disk     : 10 GB",
               commands: [
@@ -786,7 +786,7 @@
           ]),
           steps: [
             {
-              title: "Menyiapkan NFS share & mencatat alamat IP",
+              title: "Menyiapkan NFS share dan mencatat alamat IP",
               desc: "Server storage sudah mengekspor satu direktori sebagai share NFS. Catat alamat IP server dan path share-nya di bawah ini, lalu pastikan server dapat dijangkau dari VM dan port NFS-nya terbuka.",
               info: "Server storage : 192.168.56.10\nPort NFS        : 2049\nShare           : /srv/nfs/share\nDiizinkan untuk : 192.168.56.0/24 (seluruh jaringan lab)",
               commands: [
@@ -943,7 +943,7 @@
 
       /* Label singkat untuk tab langkah berjajar di bagian atas. */
       var TAB_LABELS = {
-        iscsi: ["Siapkan Target iSCSI", "Instal open-iscsi", "Hubungkan ke Target", "Verifikasi Disk", "Format & Mounting", "Uji Baca-Tulis", "Automount fstab"],
+        iscsi: ["Siapkan Target iSCSI", "Instal open-iscsi", "Hubungkan ke Target", "Verifikasi Disk", "Format dan Mounting", "Uji Baca-Tulis", "Automount fstab"],
         nfs: ["Siapkan Share NFS", "Instal nfs-common", "Lihat Share Server", "Verifikasi", "Mounting Share", "Uji Baca-Tulis", "Automount fstab"]
       };
 
