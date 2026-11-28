@@ -1,0 +1,1430 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Lab VM iSCSI NFS — Simulasi Pemasangan penyimpanan eksternal pada virtual machine melalui iSCSI/NFS
+</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+    </style>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #060b16;
+        --surface: #0f1b31;
+        --surface-2: #16263f;
+        --ink: #e8eef7;
+        --muted: #9aa9c2;
+        --line: #1e3050;
+        --accent: #14b8a6;
+        --accent-strong: #2dd4bf;
+        --accent-soft: #0d2b2e;
+        --warn-bg: #2b2110;
+        --warn-line: #6b551f;
+        --warn-ink: #f0cd7e;
+        --term-bg: #04070d;
+        --term-head: #0a1220;
+        --term-ink: #c7d2e0;
+        --term-dim: #71809a;
+        --term-green: #4ade80;
+        --term-cyan: #67e8f9;
+        --term-amber: #fbbf24;
+        --radius: 14px;
+        --mono: ui-monospace, "Cascadia Mono", "JetBrains Mono", Consolas, "Liberation Mono", monospace;
+        --sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--sans);
+        line-height: 1.55;
+        -webkit-font-smoothing: antialiased;
+      }
+      main { max-width: 1120px; margin: 0 auto; padding: 0 20px 64px; }
+      h1, h2, h3 { line-height: 1.2; margin: 0; }
+      p { margin: 0; }
+      code, .mono { font-family: var(--mono); }
+
+      /* ---------- Header / intro ---------- */
+      .intro { padding: 34px 0 8px; }
+      .sim-badge {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-ink);
+        font-weight: 700; font-size: 0.82rem; letter-spacing: 0.02em;
+        padding: 7px 13px; border-radius: 999px; margin-bottom: 16px;
+      }
+      .sim-badge .dot { width: 9px; height: 9px; border-radius: 50%; background: #e2a63d; flex: none; }
+      h1 { font-size: clamp(1.65rem, 4.5vw, 2.5rem); font-weight: 800; letter-spacing: -0.01em; max-width: 22ch; }
+      .lead { margin-top: 12px; font-size: 1.05rem; color: var(--muted); max-width: 68ch; }
+      .lead strong { color: var(--ink); }
+      .meta-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+      .meta-chip {
+        background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+        padding: 6px 13px; font-size: 0.85rem; color: var(--muted);
+      }
+      .meta-chip b { color: var(--ink); font-weight: 700; }
+
+      /* ---------- Topology ---------- */
+      .topology {
+        margin-top: 26px; background: var(--surface); border: 1px solid var(--line);
+        border-radius: var(--radius); padding: 20px;
+      }
+      .topology h2 { font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 16px; }
+      .topo-flow { display: flex; align-items: stretch; gap: 0; }
+      .topo-node {
+        flex: 1; border: 1.5px solid var(--line); border-radius: 12px; padding: 14px 16px;
+        background: var(--surface-2);
+      }
+      .topo-node.accent { border-color: var(--accent); background: var(--accent-soft); }
+      .topo-node .t-name { font-weight: 800; font-size: 1rem; display: flex; align-items: center; gap: 8px; }
+      .topo-node .t-role { font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+      .topo-node .t-ip { font-family: var(--mono); font-size: 0.88rem; margin-top: 8px; font-weight: 700; }
+      .topo-node .t-detail { font-family: var(--mono); font-size: 0.78rem; color: var(--muted); margin-top: 2px; word-break: break-all; }
+      .topo-link {
+        flex: none; width: 110px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        padding: 0 6px; text-align: center;
+      }
+      .topo-link .wire { width: 100%; border-top: 2.5px dashed var(--accent); position: relative; }
+      .topo-link .wire::after {
+        content: ""; position: absolute; right: -1px; top: -6px;
+        border-left: 9px solid var(--accent); border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent;
+      }
+      .topo-link .t-net { font-size: 0.75rem; color: var(--muted); margin-top: 8px; font-family: var(--mono); }
+      @media (max-width: 640px) {
+        .topo-flow { flex-direction: column; }
+        .topo-link { width: auto; padding: 10px 0; }
+        .topo-link .wire { width: 2.5px; height: 26px; border-top: none; border-left: 2.5px dashed var(--accent); }
+        .topo-link .wire::after { right: auto; left: -6px; top: auto; bottom: -1px; border-left: 4.5px solid transparent; border-right: 4.5px solid transparent; border-top: 9px solid var(--accent); border-bottom: none; }
+      }
+
+      /* ---------- Lab layout ---------- */
+      .lab-head { margin-top: 38px; display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px; }
+      .lab-head h2 { font-size: 1.45rem; font-weight: 800; }
+      .lab-head p { color: var(--muted); margin-top: 4px; max-width: 60ch; }
+      .path-tabs { display: inline-flex; flex-wrap: wrap; background: transparent; border: none; padding: 0; gap: 10px; }
+      .path-tabs button {
+        border: 1px solid #24365a; background: #101d33; color: #c4cfdf; font: inherit; font-weight: 600;
+        padding: 8px 20px; border-radius: 9px; cursor: pointer; min-height: 2.5rem;
+      }
+      .path-tabs button:hover { border-color: #35548c; }
+      .path-tabs button[aria-selected="true"] { background: #0d2b2e; border-color: var(--accent); color: #ffffff; }
+      .path-tabs button:focus-visible, .cmd-chip:focus-visible, .btn:focus-visible, #termInput:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+
+      /* ---------- Tab langkah (berjajar di atas, menggantikan tab modul) ---------- */
+      .step-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+      .step-tab {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: #101d33; border: 1px solid #24365a; color: #9fb0c9;
+        font: inherit; font-size: 0.85rem; font-weight: 600;
+        padding: 7px 13px; border-radius: 9px; cursor: pointer; min-height: 2.4rem;
+      }
+      .step-tab .st-num {
+        flex: none; width: 20px; height: 20px; border-radius: 50%;
+        border: 1.5px solid #5a6b87; display: flex; align-items: center; justify-content: center;
+        font-size: 0.68rem; font-weight: 700;
+      }
+      .step-tab:hover { border-color: #35548c; }
+      .step-tab.active { background: var(--accent-soft); border-color: var(--accent); color: #ffffff; }
+      .step-tab.active .st-num { border-color: var(--accent); color: var(--accent-strong); }
+      .step-tab.done { color: var(--accent-strong); border-color: #24514b; }
+      .step-tab.done .st-num { background: var(--accent); border-color: var(--accent); color: #04211d; }
+      .step-tab:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+
+      .progress-wrap { margin-top: 18px; }
+      .progress-label { display: flex; justify-content: space-between; font-size: 0.88rem; color: var(--muted); margin-bottom: 7px; }
+      .progress-label b { color: var(--ink); }
+      .progress-track { height: 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+      .progress-fill { height: 100%; width: 0%; background: var(--accent); border-radius: 999px; transition: width 0.5s ease; }
+
+      .lab-grid { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 18px; margin-top: 18px; align-items: start; }
+      @media (max-width: 960px) { .lab-grid { grid-template-columns: 1fr; } }
+      .lab-main { min-width: 0; }
+
+      /* Panel Misi / checklist langkah (kolom kanan, seperti referensi) */
+      .misi-card {
+        background: #101e36; border: 1px solid #1e3355; border-radius: var(--radius);
+        padding: 18px 18px 16px;
+      }
+      .misi-head { display: flex; align-items: center; gap: 9px; font-size: 1.05rem; font-weight: 800; color: #ffffff; }
+      .misi-head .misi-ico { color: #f472b6; font-size: 1.1rem; line-height: 1; }
+      .misi-sub { font-size: 0.83rem; color: var(--muted); margin-top: 4px; }
+      .help-note {
+        margin-top: 14px; background: #1a2438; border-left: 4px solid var(--term-amber);
+        border-radius: 8px; padding: 12px 14px; font-size: 0.86rem; color: #c9d4e6;
+      }
+      .help-note code { font-family: var(--mono); color: var(--term-cyan); font-size: 0.92em; }
+
+      /* Step tracker — daftar checklist di dalam panel Misi */
+      .steps { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; }
+      .step-item {
+        display: flex; gap: 12px; align-items: flex-start;
+        background: transparent; border: none; border-bottom: 1px solid #1c2e4d; padding: 13px 2px;
+      }
+      .step-item:last-child { border-bottom: none; }
+      .step-item .num {
+        flex: none; width: 23px; height: 23px; border-radius: 50%; margin-top: 1px;
+        display: flex; align-items: center; justify-content: center;
+        font-weight: 700; font-size: 0.7rem; background: transparent; color: var(--muted);
+        border: 2px solid #5a6b87;
+      }
+      .step-item .s-title { font-weight: 600; font-size: 0.93rem; color: #dbe5f2; }
+      .step-item .s-title b { color: #ffffff; }
+      .step-item .s-state { font-size: 0.8rem; color: var(--muted); }
+      .step-item.active .num { border-color: var(--accent); color: var(--accent-strong); box-shadow: inset 0 0 0 3px #101e36, inset 0 0 0 6px var(--accent); }
+      .step-item.active .s-title { color: #ffffff; }
+      .step-item.done .num { background: var(--accent); border-color: var(--accent); color: #04211d; }
+      .step-item.done .s-state { color: var(--accent-strong); font-weight: 600; }
+
+      /* Terminal */
+      .term-card { background: var(--term-bg); border-radius: var(--radius); overflow: hidden; border: 1px solid #1c2c49; }
+      .term-head {
+        background: var(--term-head); display: flex; align-items: center; gap: 8px;
+        padding: 10px 14px; border-bottom: 1px solid #1c2c49;
+      }
+      .tdot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+      .tdot.r { background: #f0524a; } .tdot.y { background: #f5bf3c; } .tdot.g { background: #3ecf6e; }
+      .term-title { color: #8fa1bd; font-family: var(--mono); font-size: 0.8rem; margin-left: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .term-reset {
+        margin-left: auto; background: transparent; border: 1px solid #2a4066; color: #b9c8de;
+        font: inherit; font-size: 0.8rem; font-weight: 600; border-radius: 8px; padding: 4px 12px; cursor: pointer; flex: none;
+      }
+      .term-reset:hover { background: #12203a; }
+
+      /* Brief langkah aktif — teks di atas terminal, seperti deskripsi modul pada referensi */
+      .cmd-panel { margin-top: 20px; }
+      .cmd-panel .cp-step { color: var(--term-cyan); font-family: var(--mono); font-size: 0.8rem; letter-spacing: 0.05em; }
+      .cmd-panel h3 { color: #ffffff; font-size: clamp(1.3rem, 3vw, 1.7rem); font-weight: 800; margin-top: 4px; }
+      .cmd-panel .cp-desc { color: var(--muted); font-size: 0.98rem; margin-top: 8px; max-width: 78ch; }
+      .cp-info {
+        margin-top: 12px; background: #0a1424; border: 1px solid var(--line); border-radius: 10px;
+        padding: 10px 13px; font-family: var(--mono); font-size: 0.83rem; color: var(--term-cyan);
+        white-space: pre-wrap; word-break: break-word; max-width: 78ch;
+      }
+      .cp-note { margin-top: 10px; font-size: 0.9rem; color: var(--muted); max-width: 78ch; }
+      .cp-note b { color: var(--term-amber); }
+      .cp-done { color: var(--term-green); font-weight: 700; font-size: 1.05rem; }
+
+      /* Pilihan perintah — chip tombol kecil di bawah input terminal */
+      .cmd-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+      .cmd-chip {
+        display: inline-flex; align-items: center; gap: 7px; text-align: left;
+        background: #182740; border: 1px solid #2a4066; color: #d7e1ef;
+        font-family: var(--mono); font-size: 0.78rem; border-radius: 7px;
+        padding: 6px 11px; cursor: pointer; word-break: break-all; min-height: 2rem;
+      }
+      .cmd-chip:hover:not(:disabled) { border-color: var(--accent); background: #1d3153; }
+      .cmd-chip.next-chip { border-color: var(--accent); }
+      .cmd-chip:disabled { opacity: 0.45; cursor: default; }
+      .cmd-chip .run-ico {
+        flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--accent);
+        color: #04211d; display: flex; align-items: center; justify-content: center; font-size: 0.52rem; padding-left: 1px;
+      }
+      .cmd-chip.done-chip { opacity: 0.5; }
+      .cmd-chip.done-chip .run-ico { background: #2a4066; color: #d7e1ef; padding-left: 0; }
+      .chips-label { margin-top: 16px; font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+      .chips-hint { margin-top: 9px; font-size: 0.82rem; color: var(--term-dim); }
+      .chips-hint b { color: var(--term-ink); }
+      .chips-empty { font-size: 0.85rem; color: var(--term-dim); font-family: var(--mono); padding: 4px 0; }
+
+      .term-body {
+        padding: 14px 18px 8px; font-family: var(--mono); font-size: 0.85rem; line-height: 1.6;
+        color: var(--term-ink); min-height: 240px; max-height: 460px; overflow-y: auto;
+        white-space: pre-wrap; word-break: break-word;
+      }
+      .term-body .p-user { color: var(--term-green); font-weight: 700; }
+      .term-body .p-path { color: var(--term-cyan); }
+      .term-body .out-dim { color: var(--term-dim); }
+      .term-body .out-ok { color: var(--term-green); }
+      .term-body .out-err { color: #f87171; }
+      .term-body .out-hint { color: var(--term-amber); }
+      .term-body .typed-caret::after { content: "▋"; color: var(--term-green); animation: blink 0.8s steps(1) infinite; }
+      @keyframes blink { 50% { opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) {
+        .term-body .typed-caret::after { animation: none; }
+        html { scroll-behavior: auto; }
+        .progress-fill { transition: none; }
+      }
+      .term-input-row {
+        display: flex; align-items: center; gap: 10px; padding: 12px 14px 14px;
+        font-family: var(--mono); font-size: 0.85rem; border-top: 1px solid #101c33;
+      }
+      .term-input-row .p-user { color: var(--term-green); font-weight: 700; white-space: nowrap; }
+      .term-input-row .p-path { color: var(--term-cyan); white-space: nowrap; }
+      #termForm { flex: 1; display: flex; }
+      #termInput {
+        flex: 1; background: #0d1830; border: 1px solid #22345a; border-radius: 9px; color: #eef4fb; font: inherit;
+        padding: 9px 12px; min-width: 0;
+      }
+      #termInput::placeholder { color: #66788f; }
+
+      /* Completion banner */
+      .finish-banner {
+        display: none; margin-top: 18px; border-radius: var(--radius);
+        background: var(--accent); color: #04211d; padding: 22px 24px;
+      }
+      .finish-banner.show { display: block; }
+      .finish-banner h3 { font-size: 1.25rem; }
+      .finish-banner p { margin-top: 6px; opacity: 0.92; max-width: 66ch; }
+      .finish-banner .btn {
+        margin-top: 14px; background: #04211d; color: #ffffff; border: none;
+        font: inherit; font-weight: 800; padding: 9px 18px; border-radius: 10px; cursor: pointer;
+      }
+
+      /* ---------- Concept sections ---------- */
+      .section { margin-top: 44px; }
+      .section > h2 { font-size: 1.4rem; font-weight: 800; }
+      .section > .sub { color: var(--muted); margin-top: 5px; max-width: 68ch; }
+      .concept-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
+      @media (max-width: 720px) { .concept-grid { grid-template-columns: 1fr; } }
+      .concept-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+      .concept-card h3 { font-size: 1.1rem; display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; }
+      .level-tag { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; background: var(--accent-soft); color: var(--accent-strong); border-radius: 999px; padding: 3px 10px; }
+      .concept-card p { margin-top: 9px; color: var(--muted); font-size: 0.95rem; }
+      .concept-card ul { margin: 12px 0 0; padding-left: 19px; color: var(--muted); font-size: 0.93rem; }
+      .concept-card li { margin-top: 4px; }
+      .concept-card li b { color: var(--ink); }
+
+      .compare { margin-top: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+      .compare table { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
+      .compare th, .compare td { text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+      .compare thead th { background: var(--surface-2); font-size: 0.85rem; }
+      .compare tbody tr:last-child th, .compare tbody tr:last-child td { border-bottom: none; }
+      .compare tbody th { font-weight: 700; width: 26%; }
+      .compare td { color: var(--muted); }
+      @media (max-width: 640px) {
+        .compare table, .compare tbody, .compare tr, .compare td, .compare th { display: block; width: 100%; }
+        .compare thead { display: none; }
+        .compare tbody th { border-bottom: none; padding-bottom: 2px; width: 100%; }
+        .compare td { border-bottom: none; padding-top: 2px; }
+        .compare tr { border-bottom: 1px solid var(--line); padding: 6px 0; }
+        .compare tbody tr:last-child { border-bottom: none; }
+      }
+
+      .trouble-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 18px; }
+      @media (max-width: 820px) { .trouble-grid { grid-template-columns: 1fr; } }
+      .trouble-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+      .trouble-card h3 { font-size: 0.98rem; font-family: var(--mono); color: var(--accent-strong); word-break: break-word; }
+      .trouble-card p { margin-top: 7px; font-size: 0.92rem; color: var(--muted); }
+      .trouble-card code { background: var(--surface-2); border-radius: 5px; padding: 1px 5px; font-size: 0.85em; }
+
+      /* ---------- Laporan / identitas ---------- */
+      .report-card {
+        margin-top: 18px; background: var(--surface); border: 1px solid var(--line);
+        border-radius: var(--radius); padding: 20px;
+      }
+      .identity-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+      .identity-table th, .identity-table td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+      .identity-table tbody tr:last-child th, .identity-table tbody tr:last-child td { border-bottom: none; }
+      .identity-table tbody th { width: 22%; font-weight: 700; color: var(--ink); white-space: nowrap; }
+      .identity-table td { color: var(--muted); }
+      .identity-input {
+        width: 100%; background: #0d1830; border: 1px solid #22345a; border-radius: 9px;
+        color: #eef4fb; font: inherit; font-size: 0.95rem; padding: 9px 12px; min-width: 0;
+      }
+      .identity-input::placeholder { color: #66788f; }
+      .identity-input:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+      .report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 18px; }
+      .btn-download {
+        background: var(--accent); color: #04211d; border: none; font: inherit; font-weight: 800;
+        padding: 11px 20px; border-radius: 10px; cursor: pointer; min-height: 2.75rem;
+      }
+      .btn-download:hover { background: var(--accent-strong); }
+      .btn-download:focus-visible { outline: 2.5px solid var(--accent-strong); outline-offset: 2px; }
+      .report-status { font-size: 0.88rem; color: var(--muted); }
+      .report-status.warn { color: var(--warn-ink); }
+      .report-status.ok { color: var(--accent-strong); font-weight: 600; }
+      .report-note { margin-top: 12px; font-size: 0.88rem; color: var(--muted); max-width: 72ch; }
+      @media (max-width: 640px) {
+        .identity-table, .identity-table tbody, .identity-table tr, .identity-table th, .identity-table td { display: block; width: 100%; }
+        .identity-table th { border-bottom: none; padding-bottom: 2px; white-space: normal; }
+        .identity-table td { border-bottom: none; padding-top: 4px; padding-bottom: 14px; }
+        .identity-table tr { border-bottom: 1px solid var(--line); }
+        .identity-table tbody tr:last-child { border-bottom: none; }
+        .identity-table tbody tr:last-child td { padding-bottom: 2px; }
+        .btn-download { width: 100%; }
+      }
+
+      footer { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 18px; color: var(--muted); font-size: 0.88rem; max-width: 78ch; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <!-- ===== Intro ===== -->
+      <section class="intro">
+        <span class="sim-badge"><span class="dot"></span> SIMULASI LAB BERBASIS WEB — TANPA VM DI LAPTOP</span>
+        <h1>Pemasangan Penyimpanan Eksternal pada Virtual Machine melalui iSCSI/NFS</h1>
+        <p class="lead">
+          Ini adalah <strong>lab praktikum virtual di browser</strong>: kamu menjalankan perintah-perintah Linux
+          di terminal simulasi, langkah demi langkah, seolah-olah sedang bekerja di dalam VM sungguhan.
+          Tidak ada yang perlu diinstal — cukup pilih code yang tepat dari pilihan per langkah, masukkan ke terminal, baca outputnya, dan selesaikan 7 langkah
+          sampai penyimpanan eksternal terpasang dan dapat digunakan.
+        </p>
+        <div class="meta-row">
+          <span class="meta-chip">Sistem: <b>Ubuntu 24.04 (VM client)</b></span>
+          <span class="meta-chip">Server storage: <b>192.168.56.10</b></span>
+          <span class="meta-chip">Jaringan: <b>Host-Only 192.168.56.0/24</b></span>
+          <span class="meta-chip">Waktu: <b>± 15 menit per jalur</b></span>
+        </div>
+      </section>
+
+      <!-- ===== Topologi ===== -->
+      <section class="topology" aria-label="Topologi lab">
+        <h2>Topologi Lab</h2>
+        <div class="topo-flow">
+          <div class="topo-node">
+            <div class="t-name">VM Client <span class="level-tag">Initiator</span></div>
+            <div class="t-role">Mesin virtual tempat penyimpanan eksternal dipasang</div>
+            <div class="t-ip">192.168.56.20</div>
+            <div class="t-detail">hostname: vm-client · user: lab</div>
+          </div>
+          <div class="topo-link">
+            <div class="wire"></div>
+            <div class="t-net">Ethernet / TCP-IP<br />Host-Only</div>
+          </div>
+          <div class="topo-node accent">
+            <div class="t-name">Server Storage <span class="level-tag">Target</span></div>
+            <div class="t-role">Penyedia target iSCSI dan share NFS</div>
+            <div class="t-ip">192.168.56.10</div>
+            <div class="t-detail" id="topoServerDetail">iSCSI :3260 · NFS :2049</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Lab ===== -->
+      <div class="lab-head">
+        <div>
+          <h2>Terminal Simulasi</h2>
+          <p>Pilih jalur praktikum, lalu kerjakan 7 langkahnya lewat tab langkah berjajar di bawah ini. Setiap langkah hanya menyediakan sedikit pilihan perintah (4 pilihan, khusus Langkah 5 ada 5) di bawah terminal. Klik pilihan hanya memasukkan perintah ke baris input — tekan Enter untuk menjalankannya. Kalau code yang dimasukkan salah, terminal akan memberi tahu dan menampilkan petunjuknya.</p>
+        </div>
+        <div class="path-tabs" role="tablist" aria-label="Pilih jalur praktikum">
+          <button type="button" role="tab" id="tab-iscsi" aria-selected="true" data-path="iscsi">Jalur iSCSI</button>
+          <button type="button" role="tab" id="tab-nfs" aria-selected="false" data-path="nfs">Jalur NFS</button>
+        </div>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-label"><span>Progres praktikum — jalur <b id="progressPath">iSCSI</b></span><span><b id="progressText">0 dari 7</b> langkah selesai</span></div>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+
+      <div class="step-tabs" id="stepTabs" role="tablist" aria-label="Tab langkah praktikum"></div>
+
+      <div class="cmd-panel" id="cmdPanel"></div>
+
+      <div class="lab-grid">
+        <div class="lab-main">
+          <section class="term-card" aria-label="Terminal simulasi">
+            <div class="term-head">
+              <span class="tdot r"></span><span class="tdot y"></span><span class="tdot g"></span>
+              <span class="term-title">lab@vm-client: ~/ — bash (simulasi)</span>
+              <button type="button" class="term-reset" id="resetBtn">Ulangi jalur ini</button>
+            </div>
+            <div class="term-body" id="termBody" aria-live="polite"></div>
+            <div class="term-input-row">
+              <span><span class="p-user">lab@vm-client</span><span class="p-path">:~</span><span style="color:#c7d2e0">$</span></span>
+              <form id="termForm" autocomplete="off">
+                <input id="termInput" type="text" placeholder="ketik perintah, mis. help" aria-label="Input perintah terminal simulasi" />
+              </form>
+            </div>
+          </section>
+          <p class="chips-label" id="chipsLabel">Pilihan perintah untuk langkah yang sedang aktif:</p>
+          <div class="cmd-chips" id="cmdChips" aria-label="Pilihan perintah langkah aktif"></div>
+          <p class="chips-hint">Klik pilihan untuk memasukkan perintahnya ke baris input terminal — perintah <b>tidak langsung berjalan</b>. Tekan <b>Enter</b> di terminal untuk menjalankannya. Pilihan di atas hanya berisi code untuk langkah yang sedang aktif. Kalau code yang kamu masukkan <b>salah</b>, terminal akan memberi tahu dan menampilkan <b>petunjuk</b> untuk langkah itu — tanpa menjalankan code yang benar.</p>
+        </div>
+
+        <aside class="misi-card" aria-label="Panel langkah praktikum">
+          <div class="misi-head"><span class="misi-ico" aria-hidden="true">◎</span> Langkah</div>
+          <p class="misi-sub">Selesaikan 7 langkah secara berurutan pada jalur yang dipilih.</p>
+          <ol class="steps" id="stepList" aria-label="Daftar langkah praktikum"></ol>
+          <div class="help-note">
+            Simulator mendukung subset perintah (<code>help</code>). Setiap langkah hanya menyediakan 4–5 pilihan perintah di bawah terminal: klik pilihan untuk memasukkannya ke baris input, lalu tekan <b>Enter</b> untuk menjalankannya — pilihan tidak menjalankan perintah secara otomatis. Kalau code yang dimasukkan salah, terminal akan memberi tahu dan menampilkan petunjuk untuk langkah yang sedang aktif. Kamu juga bisa mengetik perintah sendiri. Catat hasil setiap langkah untuk lembar kerja praktikum.
+          </div>
+        </aside>
+      </div>
+
+      <div class="finish-banner" id="finishBanner" role="status">
+        <h3>Hasil yang diharapkan tercapai ✓</h3>
+        <p id="finishText">Penyimpanan eksternal terpasang dan dapat digunakan.</p>
+        <button type="button" class="btn" id="otherPathBtn">Coba jalur NFS</button>
+      </div>
+
+      <!-- ===== Laporan praktikum ===== -->
+      <section class="section" id="laporanSection" aria-label="Laporan praktikum demonstrasi">
+        <h2>Laporan Praktikum Demonstrasi</h2>
+        <p class="sub">Isi identitas pada tabel di bawah ini, lalu unduh laporan praktikumnya. Isi laporan otomatis merangkum jalur dan langkah yang sudah kamu selesaikan di terminal simulasi di atas.</p>
+        <div class="report-card">
+          <table class="identity-table">
+            <tbody>
+              <tr>
+                <th scope="row"><label for="inputNama">Nama</label></th>
+                <td><input class="identity-input" id="inputNama" type="text" placeholder="Tulis nama lengkap kamu" autocomplete="name" /></td>
+              </tr>
+              <tr>
+                <th scope="row"><label for="inputNim">NIM</label></th>
+                <td><input class="identity-input" id="inputNim" type="text" placeholder="Tulis NIM kamu" inputmode="numeric" autocomplete="off" /></td>
+              </tr>
+              <tr>
+                <th scope="row"><label for="inputKelas">Kelas</label></th>
+                <td><input class="identity-input" id="inputKelas" type="text" placeholder="Tulis kelas kamu, mis. C1-C2" autocomplete="off" /></td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="report-actions">
+            <button type="button" class="btn-download" id="downloadReportBtn">↓ Download Laporan Praktikum (.txt)</button>
+            <span class="report-status" id="reportStatus" role="status"></span>
+          </div>
+          <p class="report-note">File yang diunduh berisi identitas di atas, tanggal pengerjaan, serta ringkasan 7 langkah dan perintah pada jalur iSCSI dan NFS beserta status selesai / belumnya — siap dibuka, diedit, dan dilengkapi sebelum dikumpulkan.</p>
+        </div>
+      </section>
+
+      <!-- ===== Konsep ===== -->
+      <section class="section">
+        <h2>Konsep Singkat: iSCSI vs NFS</h2>
+        <p class="sub">Keduanya memasang penyimpanan dari server ke VM lewat jaringan, tetapi pada tingkat akses yang berbeda.</p>
+        <div class="concept-grid">
+          <article class="concept-card">
+            <h3>iSCSI <span class="level-tag">Block-level</span></h3>
+            <p>iSCSI (Internet Small Computer System Interface) adalah protokol yang mengirimkan perintah SCSI melalui jaringan TCP/IP, sehingga server dapat mengakses storage jarak jauh seolah-olah terhubung langsung.</p>
+            <ul>
+              <li>Menghubungkan <b>initiator</b> (VM client) dengan <b>target</b> (server storage)</li>
+              <li>Storage tampil seperti <b>hard disk lokal</b> (<span class="mono">/dev/sdb</span>) pada VM</li>
+              <li>Perlu <b>diformat dan di-mount</b> sendiri oleh VM</li>
+              <li>Paket client di Ubuntu: <b class="mono">open-iscsi</b>, port <b>3260</b></li>
+            </ul>
+          </article>
+          <article class="concept-card">
+            <h3>NFS <span class="level-tag">File-level</span></h3>
+            <p>NFS (Network File System) adalah protokol berbagi berkas melalui jaringan yang memungkinkan pengguna mengakses file dan direktori pada server seolah-olah berada di penyimpanan lokal.</p>
+            <ul>
+              <li>Server <b>mengekspor direktori</b> (share) untuk dipakai bersama</li>
+              <li>Data diakses dalam bentuk <b>file dan folder</b>, bukan disk mentah</li>
+              <li><b>Tidak perlu format</b> — filesystem dikelola oleh server</li>
+              <li>Paket client di Ubuntu: <b class="mono">nfs-common</b>, port <b>2049</b></li>
+            </ul>
+          </article>
+        </div>
+        <div class="compare">
+          <table>
+            <thead>
+              <tr><th scope="col">Aspek</th><th scope="col">iSCSI</th><th scope="col">NFS</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Tingkat akses</th><td>Blok (block-level) — seperti disk lokal</td><td>Berkas (file-level) — seperti folder bersama</td></tr>
+              <tr><th scope="row">Tampil di VM sebagai</th><td>Perangkat blok baru, misalnya <span class="mono">/dev/sdb</span></td><td>Direktori hasil mount dari share server</td></tr>
+              <tr><th scope="row">Perlu format?</th><td>Ya, misalnya <span class="mono">mkfs.ext4</span></td><td>Tidak, filesystem dikelola server</td></tr>
+              <tr><th scope="row">Keunggulan</th><td colspan="2">Fleksibel karena memanfaatkan jaringan IP/Ethernet yang sudah ada, dengan biaya yang relatif terjangkau.</td></tr>
+              <tr><th scope="row">Keterbatasan</th><td colspan="2">Performa dipengaruhi kondisi jaringan; iSCSI memerlukan konfigurasi target yang tepat, sedangkan NFS memerlukan pengaturan izin akses yang cermat.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===== Kendala umum ===== -->
+      <section class="section">
+        <h2>Kendala Umum &amp; Cara Mengeceknya</h2>
+        <p class="sub">Tiga hal yang paling sering membuat praktikum seperti ini gagal di VM sungguhan.</p>
+        <div class="trouble-grid">
+          <article class="trouble-card">
+            <h3>Target / share tidak ditemukan</h3>
+            <p>Cek koneksi ke server dengan <code>ping 192.168.56.10</code> dan pastikan port terbuka (<code>3260</code> untuk iSCSI, <code>2049</code> untuk NFS). Untuk NFS, lihat daftar share dengan <code>showmount -e 192.168.56.10</code>.</p>
+          </article>
+          <article class="trouble-card">
+            <h3>Disk iSCSI tidak muncul di lsblk</h3>
+            <p>Biasanya login belum berhasil. Ulangi discovery dan login <code>iscsiadm</code>, lalu cek lagi dengan <code>lsblk</code>. Pastikan juga layanan <code>open-iscsi</code> sudah terinstal.</p>
+          </article>
+          <article class="trouble-card">
+            <h3>Mount hilang setelah reboot</h3>
+            <p>Artinya entri <code>/etc/fstab</code> belum ada atau salah. Tambahkan opsi <code>_netdev</code> agar mount menunggu jaringan siap, lalu uji dengan <code>sudo mount -a</code> sebelum reboot.</p>
+          </article>
+        </div>
+      </section>
+
+      <footer>
+        Halaman ini adalah <b>simulasi pembelajaran berbasis web</b> — semua output terminal adalah contoh hasil
+        yang realistis, bukan hasil dari VM sungguhan. Pada praktikum nyata, perintah yang sama dijalankan di
+        VM Linux (mis. Ubuntu pada VirtualBox/VMware) yang terhubung ke server storage melalui jaringan host-only.
+        Langkah-langkah disusun mengikuti urutan demonstrasi: siapkan target/share → instal paket → hubungkan →
+        verifikasi → format &amp; mounting → uji baca-tulis → automount <span class="mono">/etc/fstab</span>.
+      </footer>
+    </main>
+
+    <script>
+      "use strict";
+
+      var PING_OUT = [
+        "PING 192.168.56.10 (192.168.56.10) 56(84) bytes of data.",
+        "64 bytes from 192.168.56.10: icmp_seq=1 ttl=64 time=0.412 ms",
+        "64 bytes from 192.168.56.10: icmp_seq=2 ttl=64 time=0.385 ms",
+        "64 bytes from 192.168.56.10: icmp_seq=3 ttl=64 time=0.401 ms",
+        "",
+        "--- 192.168.56.10 ping statistics ---",
+        "3 packets transmitted, 3 received, 0% packet loss, time 2048ms"
+      ].join("\n");
+
+      var APT_UPDATE_OUT = [
+        "Hit:1 http://archive.ubuntu.com/ubuntu noble InRelease",
+        "Get:2 http://archive.ubuntu.com/ubuntu noble-updates InRelease [126 kB]",
+        "Get:3 http://security.ubuntu.com/ubuntu noble-security InRelease [126 kB]",
+        "Fetched 252 kB in 1s (231 kB/s)",
+        "Reading package lists... Done",
+        "12 packages can be upgraded. Run 'apt list --upgradable' to see them."
+      ].join("\n");
+
+      var DF_BASE = [
+        "Filesystem      Size  Used Avail Use% Mounted on",
+        "/dev/sda2        19G  6.1G   12G  34% /",
+        "tmpfs           794M     0  794M   0% /dev/shm",
+        "/dev/sda1       1.1G  6.1M  1.1G   1% /boot/efi"
+      ];
+
+      function lsblkText(withSdb) {
+        var lines = [
+          "NAME   MAJ:MIN RM  SIZE RO TYPE MOUNTPOINTS",
+          "sda      8:0    0   20G  0 disk",
+          "├─sda1   8:1    0    1G  0 part /boot/efi",
+          "└─sda2   8:2    0   19G  0 part /"
+        ];
+        if (withSdb) lines.push("sdb      8:16   0   10G  0 disk");
+        lines.push("sr0     11:0    1 1024M  0 rom");
+        return lines.join("\n");
+      }
+
+      /* Perintah pengecoh: terlihat masuk akal, bisa dijalankan, tetapi tidak
+         memajukan langkah mana pun. Sebagian dipakai bersama oleh kedua jalur. */
+      var SHARED_DISTRACTORS = [
+        { cmd: "ping -c 3 192.168.56.11", out: [
+          "PING 192.168.56.11 (192.168.56.11) 56(84) bytes of data.",
+          "From 192.168.56.20 icmp_seq=1 Destination Host Unreachable",
+          "From 192.168.56.20 icmp_seq=2 Destination Host Unreachable",
+          "From 192.168.56.20 icmp_seq=3 Destination Host Unreachable",
+          "",
+          "--- 192.168.56.11 ping statistics ---",
+          "3 packets transmitted, 0 received, +3 errors, 100% packet loss, time 2048ms"
+        ].join("\n") },
+        { cmd: "lsblk -f", out: [
+          "NAME   FSTYPE FSVER LABEL UUID                                 FSAVAIL FSUSE% MOUNTPOINTS",
+          "sda",
+          "├─sda1 vfat   FAT32       3C5A-9E21                             1G     1% /boot/efi",
+          "└─sda2 ext4   1.0         8f14c2aa-51bd-4c90-9e77-02aa41f0c812   12G    34% /",
+          "sr0"
+        ].join("\n") },
+        { cmd: "cat /etc/fstab", out: [
+          "# /etc/fstab: static file system information.",
+          "# <file system> <mount point>   <type>  <options>       <dump>  <pass>",
+          "UUID=8f14c2aa-51bd-4c90-9e77-02aa41f0c812 /               ext4    errors=remount-ro 0       1",
+          "UUID=3C5A-9E21                            /boot/efi       vfat    umask=0077      0       1"
+        ].join("\n") }
+      ];
+
+      var LAB = {
+        iscsi: {
+          label: "iSCSI",
+          otherLabel: "NFS",
+          finishText: "Penyimpanan eksternal terpasang dan dapat digunakan: disk iSCSI 10 GB dari server 192.168.56.10 kini tampil sebagai /dev/sdb, terformat ext4, ter-mount di /mnt/storage-iscsi, lolos uji baca-tulis, dan otomatis ter-mount setiap VM menyala berkat entri /etc/fstab.",
+          distractors: SHARED_DISTRACTORS.concat([
+            { cmd: "nc -zv 192.168.56.10 3261", out: "nc: connect to 192.168.56.10 port 3261 (tcp) failed: Connection refused" },
+            { cmd: "sudo apt install -y iscsi-client", out: [
+              "Reading package lists... Done",
+              "Building dependency tree... Done",
+              "E: Unable to locate package iscsi-client"
+            ].join("\n") },
+            { cmd: "sudo apt install -y nfs-common", out: [
+              "Reading package lists... Done",
+              "Building dependency tree... Done",
+              "The following NEW packages will be installed:",
+              "  keyutils libtirpc3 nfs-common rpcbind",
+              "0 upgraded, 4 newly installed, 0 to remove and 0 not upgraded.",
+              "Setting up rpcbind (1.2.6-7ubuntu2) ...",
+              "Setting up nfs-common (1:2.6.4-3ubuntu5) ..."
+            ].join("\n") },
+            { cmd: "showmount -e 192.168.56.10", out: [
+              "Export list for 192.168.56.10:",
+              "/srv/nfs/share 192.168.56.0/24"
+            ].join("\n") },
+            { cmd: "sudo mount -t nfs 192.168.56.10:/srv/nfs/share /mnt/nfs-share", out: "mount.nfs: mount point /mnt/nfs-share does not exist" },
+            { cmd: "sudo iscsiadm -m discovery -t sendtargets -p 192.168.56.11", out: "iscsiadm: No portals found" },
+            { cmd: "sudo mkfs.ext4 /dev/sda", out: [
+              "/dev/sda is entire device, not just one partition!",
+              "Proceed anyway? (y,N) N",
+              "mke2fs: dibatalkan — tidak ada perubahan yang dibuat pada disk."
+            ].join("\n") }
+          ]),
+          steps: [
+            {
+              title: "Menyiapkan target iSCSI & mencatat alamat IP",
+              desc: "Server storage sudah menyiapkan satu target iSCSI berisi disk virtual 10 GB. Catat alamat IP server dan nama target (IQN) di bawah ini, lalu pastikan server dapat dijangkau dari VM dan port iSCSI-nya terbuka.",
+              info: "Server storage : 192.168.56.10\nPort iSCSI      : 3260\nTarget (IQN)    : iqn.2026-11.lab.storage:disk1\nUkuran disk     : 10 GB",
+              commands: [
+                { cmd: "ping -c 3 192.168.56.10", out: PING_OUT },
+                { cmd: "nc -zv 192.168.56.10 3260", out: "Connection to 192.168.56.10 3260 port [tcp/iscsi] succeeded!" }
+              ],
+              note: "0% packet loss dan port 3260 terbuka — server siap dihubungi."
+            },
+            {
+              title: "Menginstal paket open-iscsi pada VM",
+              desc: "Agar VM bisa berperan sebagai initiator iSCSI, instal paket open-iscsi. Paket ini menyediakan layanan iscsid dan perintah iscsiadm yang dipakai pada langkah berikutnya.",
+              commands: [
+                { cmd: "sudo apt update", out: APT_UPDATE_OUT },
+                { cmd: "sudo apt install -y open-iscsi", out: [
+                  "Reading package lists... Done",
+                  "Building dependency tree... Done",
+                  "The following NEW packages will be installed:",
+                  "  libisns0 open-iscsi",
+                  "0 upgraded, 2 newly installed, 0 to remove and 0 not upgraded.",
+                  "Setting up libisns0:amd64 (0.101-1) ...",
+                  "Setting up open-iscsi (2.1.9-1ubuntu1) ...",
+                  "Created symlink /etc/systemd/system/sockets.target.wants/iscsid.socket → /usr/lib/systemd/system/iscsid.socket."
+                ].join("\n") }
+              ]
+            },
+            {
+              title: "Menghubungkan VM ke target iSCSI",
+              desc: "Pertama lakukan discovery untuk menemukan target yang tersedia di server, kemudian login ke target tersebut. Setelah login berhasil, disk dari server akan dikenali VM sebagai perangkat blok baru.",
+              commands: [
+                { cmd: "sudo iscsiadm -m discovery -t sendtargets -p 192.168.56.10", out: "192.168.56.10:3260,1 iqn.2026-11.lab.storage:disk1" },
+                { cmd: "sudo iscsiadm -m node -T iqn.2026-11.lab.storage:disk1 -p 192.168.56.10 --login", out: [
+                  "Logging in to [iface: default, target: iqn.2026-11.lab.storage:disk1, portal: 192.168.56.10,3260]",
+                  "Login to [iface: default, target: iqn.2026-11.lab.storage:disk1, portal: 192.168.56.10,3260] successful."
+                ].join("\n"), sets: "connected" }
+              ],
+              note: "Kata kunci keberhasilan langkah ini: <b>Login ... successful.</b>"
+            },
+            {
+              title: "Memverifikasi perangkat dengan lsblk dan df -h",
+              desc: "Periksa daftar perangkat blok dengan lsblk — disk iSCSI 10 GB kini muncul sebagai /dev/sdb. Perintah df -h menampilkan filesystem yang sudah ter-mount; /dev/sdb belum muncul di sana karena belum di-mount, dan itu wajar pada tahap ini.",
+              commands: [
+                { cmd: "lsblk", out: function (s) { return lsblkText(s.connected); } },
+                { cmd: "df -h", out: function () { return DF_BASE.join("\n"); } }
+              ],
+              note: "Perhatikan baris <b>sdb 10G</b> pada output lsblk — itulah penyimpanan eksternal kita."
+            },
+            {
+              title: "Melakukan format dan mounting",
+              desc: "Karena iSCSI bekerja pada tingkat blok, disk harus diformat dulu (di sini memakai ext4), lalu di-mount ke direktori tujuan /mnt/storage-iscsi agar bisa dipakai seperti folder biasa.",
+              commands: [
+                { cmd: "sudo mkfs.ext4 /dev/sdb", out: [
+                  "mke2fs 1.47.0 (5-Feb-2023)",
+                  "Creating filesystem with 2621440 4k blocks and 655360 inodes",
+                  "Filesystem UUID: 3f8a1c2e-9b4d-4e57-a6c1-2d8f0b7e5a91",
+                  "Superblock backups stored on blocks: 32768, 98304, 163840, 229376, 294912, 819200, 884736, 1605632",
+                  "Allocating group tables: done",
+                  "Writing inode tables: done",
+                  "Creating journal (16384 blocks): done",
+                  "Writing superblocks and filesystem accounting information: done"
+                ].join("\n") },
+                { cmd: "sudo mkdir -p /mnt/storage-iscsi", out: "" },
+                { cmd: "sudo mount /dev/sdb /mnt/storage-iscsi", out: "", sets: "mounted" },
+                { cmd: "df -h /mnt/storage-iscsi", out: [
+                  "Filesystem      Size  Used Avail Use% Mounted on",
+                  "/dev/sdb        9.8G   24K  9.3G   1% /mnt/storage-iscsi"
+                ].join("\n") }
+              ],
+              note: "Perintah yang berhasil di Linux sering <b>tidak mengeluarkan output apa pun</b> — diam berarti sukses."
+            },
+            {
+              title: "Menguji operasi baca dan tulis data",
+              desc: "Buktikan penyimpanan benar-benar bisa dipakai: tulis sebuah file ke direktori mount, lalu baca kembali isinya dan lihat daftar filenya.",
+              commands: [
+                { cmd: "echo \"Halo, ini file uji dari VM client\" | sudo tee /mnt/storage-iscsi/uji.txt", out: "Halo, ini file uji dari VM client" },
+                { cmd: "cat /mnt/storage-iscsi/uji.txt", out: "Halo, ini file uji dari VM client" },
+                { cmd: "ls -l /mnt/storage-iscsi", out: [
+                  "total 20",
+                  "drwx------ 2 root root 16384 Nov 27 23:20 lost+found",
+                  "-rw-r--r-- 1 root root    37 Nov 27 23:26 uji.txt"
+                ].join("\n") }
+              ],
+              note: "File uji.txt berhasil ditulis dan dibaca kembali — operasi baca-tulis <b>berfungsi</b>."
+            },
+            {
+              title: "Mengonfigurasi automount melalui /etc/fstab",
+              desc: "Agar disk otomatis ter-mount setiap VM dinyalakan, tambahkan entri ke /etc/fstab memakai UUID disk. Opsi _netdev penting untuk penyimpanan jaringan: mount ditunda sampai jaringan aktif. Terakhir, uji konfigurasi dengan mount -a.",
+              commands: [
+                { cmd: "sudo blkid /dev/sdb", out: "/dev/sdb: UUID=\"3f8a1c2e-9b4d-4e57-a6c1-2d8f0b7e5a91\" BLOCK_SIZE=\"4096\" TYPE=\"ext4\"" },
+                { cmd: "echo 'UUID=3f8a1c2e-9b4d-4e57-a6c1-2d8f0b7e5a91 /mnt/storage-iscsi ext4 defaults,_netdev 0 0' | sudo tee -a /etc/fstab", out: "UUID=3f8a1c2e-9b4d-4e57-a6c1-2d8f0b7e5a91 /mnt/storage-iscsi ext4 defaults,_netdev 0 0" },
+                { cmd: "sudo mount -a && df -h /mnt/storage-iscsi", out: [
+                  "Filesystem      Size  Used Avail Use% Mounted on",
+                  "/dev/sdb        9.8G   61K  9.3G   1% /mnt/storage-iscsi"
+                ].join("\n") }
+              ],
+              note: "mount -a tidak memunculkan error — konfigurasi fstab <b>valid</b> dan automount siap."
+            }
+          ]
+        },
+        nfs: {
+          label: "NFS",
+          otherLabel: "iSCSI",
+          finishText: "Penyimpanan eksternal terpasang dan dapat digunakan: share NFS /srv/nfs/share dari server 192.168.56.10 kini ter-mount di /mnt/nfs-share, lolos uji baca-tulis, dan otomatis ter-mount setiap VM menyala berkat entri /etc/fstab.",
+          distractors: SHARED_DISTRACTORS.concat([
+            { cmd: "nc -zv 192.168.56.10 3260", out: "Connection to 192.168.56.10 3260 port [tcp/iscsi] succeeded!" },
+            { cmd: "sudo apt install -y open-iscsi", out: [
+              "Reading package lists... Done",
+              "Building dependency tree... Done",
+              "The following NEW packages will be installed:",
+              "  libisns0 open-iscsi",
+              "0 upgraded, 2 newly installed, 0 to remove and 0 not upgraded.",
+              "Setting up libisns0:amd64 (0.101-1) ...",
+              "Setting up open-iscsi (2.1.9-1ubuntu1) ..."
+            ].join("\n") },
+            { cmd: "sudo apt install -y nfs-server", out: [
+              "Reading package lists... Done",
+              "Building dependency tree... Done",
+              "E: Unable to locate package nfs-server"
+            ].join("\n") },
+            { cmd: "sudo iscsiadm -m discovery -t sendtargets -p 192.168.56.10", out: "sudo: iscsiadm: command not found" },
+            { cmd: "showmount -e 192.168.56.11", out: "clnt_create: RPC: Unable to receive" },
+            { cmd: "sudo mkfs.ext4 /dev/sdb", out: [
+              "mke2fs 1.47.0 (5-Feb-2023)",
+              "/dev/sdb: No such file or directory"
+            ].join("\n") },
+            { cmd: "sudo mount 192.168.56.10:/srv/nfs/share /mnt/nfs-share", out: "mount: /mnt/nfs-share: mount point does not exist." }
+          ]),
+          steps: [
+            {
+              title: "Menyiapkan NFS share & mencatat alamat IP",
+              desc: "Server storage sudah mengekspor satu direktori sebagai share NFS. Catat alamat IP server dan path share-nya di bawah ini, lalu pastikan server dapat dijangkau dari VM dan port NFS-nya terbuka.",
+              info: "Server storage : 192.168.56.10\nPort NFS        : 2049\nShare           : /srv/nfs/share\nDiizinkan untuk : 192.168.56.0/24 (seluruh jaringan lab)",
+              commands: [
+                { cmd: "ping -c 3 192.168.56.10", out: PING_OUT },
+                { cmd: "nc -zv 192.168.56.10 2049", out: "Connection to 192.168.56.10 2049 port [tcp/nfs] succeeded!" }
+              ],
+              note: "0% packet loss dan port 2049 terbuka — server siap dihubungi."
+            },
+            {
+              title: "Menginstal paket nfs-common pada VM",
+              desc: "Agar VM bisa menjadi client NFS, instal paket nfs-common. Paket ini menyediakan perintah mount.nfs dan layanan pendukung RPC yang dibutuhkan untuk mengakses share.",
+              commands: [
+                { cmd: "sudo apt update", out: APT_UPDATE_OUT },
+                { cmd: "sudo apt install -y nfs-common", out: [
+                  "Reading package lists... Done",
+                  "Building dependency tree... Done",
+                  "The following NEW packages will be installed:",
+                  "  keyutils libtirpc3 nfs-common rpcbind",
+                  "0 upgraded, 4 newly installed, 0 to remove and 0 not upgraded.",
+                  "Setting up rpcbind (1.2.6-7ubuntu2) ...",
+                  "Setting up nfs-common (1:2.6.4-3ubuntu5) ..."
+                ].join("\n") }
+              ]
+            },
+            {
+              title: "Menghubungkan VM ke share yang tersedia",
+              desc: "Berbeda dengan iSCSI yang memakai discovery + login, pada NFS kita cukup menanyakan daftar share yang diekspor server dengan showmount. Dari daftar itulah kita tahu path share yang akan di-mount.",
+              commands: [
+                { cmd: "showmount -e 192.168.56.10", out: [
+                  "Export list for 192.168.56.10:",
+                  "/srv/nfs/share 192.168.56.0/24"
+                ].join("\n"), sets: "connected" }
+              ],
+              note: "Share <b>/srv/nfs/share</b> tersedia dan jaringan VM kita (192.168.56.0/24) diizinkan mengaksesnya."
+            },
+            {
+              title: "Memverifikasi perangkat dengan lsblk dan df -h",
+              desc: "Jalankan lsblk dan df -h sebagai pembanding awal. Perhatikan: share NFS TIDAK muncul di lsblk karena NFS bekerja pada tingkat berkas, bukan perangkat blok — dan belum muncul di df -h karena belum di-mount.",
+              commands: [
+                { cmd: "lsblk", out: function () { return lsblkText(false); } },
+                { cmd: "df -h", out: function () { return DF_BASE.join("\n"); } }
+              ],
+              note: "Tidak adanya perangkat baru di lsblk adalah hal yang <b>normal untuk NFS</b> — nanti share akan terlihat di df -h setelah di-mount."
+            },
+            {
+              title: "Melakukan mounting pada direktori tujuan",
+              desc: "NFS tidak memerlukan format, karena filesystem dikelola oleh server. Kita cukup membuat direktori tujuan lalu me-mount share ke direktori tersebut, dan memverifikasinya dengan df -h.",
+              commands: [
+                { cmd: "sudo mkdir -p /mnt/nfs-share", out: "" },
+                { cmd: "sudo mount -t nfs 192.168.56.10:/srv/nfs/share /mnt/nfs-share", out: "", sets: "mounted" },
+                { cmd: "df -h /mnt/nfs-share", out: [
+                  "Filesystem                    Size  Used Avail Use% Mounted on",
+                  "192.168.56.10:/srv/nfs/share   50G  8.2G   39G  18% /mnt/nfs-share"
+                ].join("\n") }
+              ],
+              note: "Format disk <b>tidak diperlukan</b> pada NFS — inilah perbedaan praktis utama dengan iSCSI."
+            },
+            {
+              title: "Menguji operasi baca dan tulis data",
+              desc: "Buktikan share benar-benar bisa dipakai: tulis sebuah file ke direktori mount, lalu baca kembali isinya dan lihat daftar filenya. File ini sesungguhnya tersimpan di server storage.",
+              commands: [
+                { cmd: "echo \"Halo, ini file uji dari VM client\" | sudo tee /mnt/nfs-share/uji.txt", out: "Halo, ini file uji dari VM client" },
+                { cmd: "cat /mnt/nfs-share/uji.txt", out: "Halo, ini file uji dari VM client" },
+                { cmd: "ls -l /mnt/nfs-share", out: [
+                  "total 4",
+                  "-rw-r--r-- 1 lab lab 37 Nov 27 23:26 uji.txt"
+                ].join("\n") }
+              ],
+              note: "File uji.txt berhasil ditulis dan dibaca kembali — operasi baca-tulis <b>berfungsi</b>."
+            },
+            {
+              title: "Mengonfigurasi automount melalui /etc/fstab",
+              desc: "Agar share otomatis ter-mount setiap VM dinyalakan, tambahkan entri ke /etc/fstab. Untuk NFS, entri ditulis dengan format server:path_share. Opsi _netdev membuat mount menunggu sampai jaringan aktif. Terakhir, uji dengan mount -a.",
+              commands: [
+                { cmd: "echo '192.168.56.10:/srv/nfs/share /mnt/nfs-share nfs defaults,_netdev 0 0' | sudo tee -a /etc/fstab", out: "192.168.56.10:/srv/nfs/share /mnt/nfs-share nfs defaults,_netdev 0 0" },
+                { cmd: "sudo mount -a && df -h /mnt/nfs-share", out: [
+                  "Filesystem                    Size  Used Avail Use% Mounted on",
+                  "192.168.56.10:/srv/nfs/share   50G  8.2G   39G  18% /mnt/nfs-share"
+                ].join("\n") }
+              ],
+              note: "mount -a tidak memunculkan error — konfigurasi fstab <b>valid</b> dan automount siap."
+            }
+          ]
+        }
+      };
+
+      /* ---------- Pilihan code per langkah ----------
+         Setiap langkah hanya menampilkan code untuk langkah itu saja:
+         code wajib langkah tersebut + code pengecoh di bawah ini, total
+         4 pilihan (Langkah 5: 5 pilihan), diacak urutannya. */
+      var EXTRAS = {
+        iscsi: [
+          ["ping -c 3 192.168.56.11", "nc -zv 192.168.56.10 3261"],
+          ["sudo apt install -y iscsi-client", "sudo apt install -y nfs-common"],
+          ["sudo iscsiadm -m discovery -t sendtargets -p 192.168.56.11", "showmount -e 192.168.56.10"],
+          ["lsblk -f", "cat /etc/fstab"],
+          ["sudo mkfs.ext4 /dev/sda"],
+          ["sudo mount -t nfs 192.168.56.10:/srv/nfs/share /mnt/nfs-share"],
+          ["cat /etc/fstab"]
+        ],
+        nfs: [
+          ["ping -c 3 192.168.56.11", "nc -zv 192.168.56.10 3260"],
+          ["sudo apt install -y open-iscsi", "sudo apt install -y nfs-server"],
+          ["showmount -e 192.168.56.11", "sudo iscsiadm -m discovery -t sendtargets -p 192.168.56.10", "lsblk -f"],
+          ["lsblk -f", "cat /etc/fstab"],
+          ["sudo mkfs.ext4 /dev/sdb", "sudo mount 192.168.56.10:/srv/nfs/share /mnt/nfs-share"],
+          ["ls -l /mnt/storage-iscsi"],
+          ["cat /etc/fstab", "sudo blkid /dev/sdb"]
+        ]
+      };
+
+      /* Petunjuk singkat per perintah berikutnya — ditampilkan saat code yang
+         dimasukkan salah. Petunjuk menjelaskan arahnya saja, bukan menjalankan
+         (atau membocorkan persis) code yang benar. */
+      var HINTS = {
+        iscsi: [
+          ["Server-nya ada di 192.168.56.10 — mulai dengan mengecek apakah server bisa dijangkau dari VM, pakai perintah ping ke IP server.",
+           "Server sudah terjangkau. Sekarang cek apakah port iSCSI 3260 terbuka, pakai perintah pemeriksa port TCP (nc -zv)."],
+          ["Sebelum menginstal apa pun, perbarui dulu daftar paket dengan apt update.",
+           "Paket initiator iSCSI di Ubuntu namanya open-iscsi — instal paket itu dengan apt install."],
+          ["Temukan dulu target di server dengan discovery iscsiadm (mode discovery, tipe sendtargets, ke IP server).",
+           "Login ke target yang ditemukan memakai IQN-nya — iscsiadm mode node dengan opsi --login."],
+          ["Lihat daftar perangkat blok dengan lsblk — disk baru 10 GB seharusnya muncul sebagai sdb.",
+           "Cek filesystem yang sudah ter-mount beserta kapasitasnya dengan df -h."],
+          ["Disk blok baru harus diformat dulu: buat filesystem ext4 pada /dev/sdb dengan mkfs.ext4.",
+           "Buat direktori tujuan mount /mnt/storage-iscsi dengan mkdir -p.",
+           "Pasang /dev/sdb ke direktori tujuan dengan perintah mount.",
+           "Buktikan mount berhasil dengan df -h pada direktori /mnt/storage-iscsi."],
+          ["Tulis file uji ke direktori mount: echo teks lalu salurkan (pipe) ke sudo tee menuju /mnt/storage-iscsi/uji.txt.",
+           "Baca kembali isi file uji tadi dengan cat.",
+           "Tampilkan daftar isi direktori mount dengan ls -l untuk melihat file ujinya."],
+          ["Ambil UUID /dev/sdb dengan blkid — UUID lebih stabil daripada nama perangkat untuk fstab.",
+           "Tambahkan entri ke /etc/fstab dengan echo ... | sudo tee -a, pakai UUID tadi dan jangan lupa opsi _netdev.",
+           "Uji konfigurasi fstab dengan mount -a, dilanjutkan df -h pada direktori mount."]
+        ],
+        nfs: [
+          ["Server-nya ada di 192.168.56.10 — mulai dengan mengecek apakah server bisa dijangkau dari VM, pakai perintah ping ke IP server.",
+           "Server sudah terjangkau. Sekarang cek apakah port NFS 2049 terbuka, pakai perintah pemeriksa port TCP (nc -zv)."],
+          ["Sebelum menginstal apa pun, perbarui dulu daftar paket dengan apt update.",
+           "Paket client NFS di Ubuntu namanya nfs-common — instal paket itu dengan apt install."],
+          ["Tanyakan daftar share yang diekspor server dengan showmount -e ke IP server."],
+          ["Lihat daftar perangkat blok dengan lsblk — ingat, share NFS memang tidak muncul di sini karena bukan perangkat blok.",
+           "Cek filesystem yang sudah ter-mount beserta kapasitasnya dengan df -h."],
+          ["Buat direktori tujuan mount /mnt/nfs-share dengan mkdir -p.",
+           "Mount share dengan mount -t nfs — formatnya server:/path/share lalu direktori tujuan. NFS tidak perlu diformat.",
+           "Buktikan mount berhasil dengan df -h pada direktori /mnt/nfs-share."],
+          ["Tulis file uji ke direktori mount: echo teks lalu salurkan (pipe) ke sudo tee menuju /mnt/nfs-share/uji.txt.",
+           "Baca kembali isi file uji tadi dengan cat.",
+           "Tampilkan daftar isi direktori mount dengan ls -l untuk melihat file ujinya."],
+          ["Tambahkan entri ke /etc/fstab dengan echo ... | sudo tee -a — formatnya server:/path/share dengan tipe nfs, jangan lupa opsi _netdev.",
+           "Uji konfigurasi fstab dengan mount -a, dilanjutkan df -h pada direktori mount."]
+        ]
+      };
+
+      /* Label singkat untuk tab langkah berjajar di bagian atas. */
+      var TAB_LABELS = {
+        iscsi: ["Siapkan Target iSCSI", "Instal open-iscsi", "Hubungkan ke Target", "Verifikasi Disk", "Format & Mounting", "Uji Baca-Tulis", "Automount fstab"],
+        nfs: ["Siapkan Share NFS", "Instal nfs-common", "Lihat Share Server", "Verifikasi", "Mounting Share", "Uji Baca-Tulis", "Automount fstab"]
+      };
+
+      /* ---------- State ---------- */
+      function freshState() { return { step: 0, cmd: 0, connected: false, mounted: false, finished: false }; }
+      var states = { iscsi: freshState(), nfs: freshState() };
+      var currentPath = "iscsi";
+      var busy = false;
+
+      var termBody = document.getElementById("termBody");
+      var cmdPanel = document.getElementById("cmdPanel");
+      var cmdChips = document.getElementById("cmdChips");
+      var stepList = document.getElementById("stepList");
+      var progressFill = document.getElementById("progressFill");
+      var progressText = document.getElementById("progressText");
+      var progressPath = document.getElementById("progressPath");
+      var finishBanner = document.getElementById("finishBanner");
+      var finishText = document.getElementById("finishText");
+      var otherPathBtn = document.getElementById("otherPathBtn");
+      var termInput = document.getElementById("termInput");
+      var stepTabs = document.getElementById("stepTabs");
+
+      function esc(s) {
+        return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      }
+      function scrollTerm() { termBody.scrollTop = termBody.scrollHeight; }
+
+      function printLine(html, cls) {
+        var div = document.createElement("div");
+        if (cls) div.className = cls;
+        div.innerHTML = html;
+        termBody.appendChild(div);
+        scrollTerm();
+        return div;
+      }
+      function printOutput(text) {
+        if (!text) {
+          printLine('<span class="out-dim">(perintah selesai tanpa output — itu normal di Linux)</span>');
+          return;
+        }
+        text.split("\n").forEach(function (line) { printLine(esc(line) || "&nbsp;"); });
+      }
+      function printPrompt(cmd) {
+        return printLine('<span class="p-user">lab@vm-client</span><span class="p-path">:~</span>$ <span class="cmd-text">' + esc(cmd) + "</span>");
+      }
+
+      function welcome() {
+        termBody.innerHTML = "";
+        printLine("Selamat datang di Terminal Simulasi Lab VM (Ubuntu 24.04 LTS).", "out-dim");
+        printLine("Jalur aktif: " + LAB[currentPath].label + ". Setiap langkah punya 4–5 pilihan code di bawah terminal — klik pilihan untuk memasukkannya ke input, lalu tekan Enter untuk menjalankannya. Kalau code-nya salah, terminal akan memberi tahu dan memberi petunjuk.", "out-dim");
+        printLine('Ketik "help" untuk melihat perintah bebas yang bisa dicoba.', "out-dim");
+        printLine("&nbsp;");
+      }
+
+      /* ---------- Rendering: steps + panel ---------- */
+      function renderSteps() {
+        var lab = LAB[currentPath], st = states[currentPath];
+        stepList.innerHTML = "";
+        lab.steps.forEach(function (step, i) {
+          var li = document.createElement("li");
+          li.className = "step-item" + (i < st.step || st.finished ? " done" : "") + (i === st.step && !st.finished ? " active" : "");
+          var stateTxt = st.finished || i < st.step ? "Selesai" : (i === st.step ? "Sedang dikerjakan — " + st.cmd + " dari " + step.commands.length + " perintah" : "Menunggu giliran");
+          var num = (i < st.step || st.finished) ? "✓" : String(i + 1);
+          li.innerHTML = '<span class="num">' + num + '</span><span><span class="s-title"><b>Langkah ' + (i + 1) + ".</b> " + esc(step.title) + '</span><br /><span class="s-state">' + stateTxt + "</span></span>";
+          stepList.appendChild(li);
+        });
+        var doneCount = st.finished ? 7 : st.step;
+        progressFill.style.width = (doneCount / 7 * 100) + "%";
+        progressText.textContent = doneCount + " dari 7";
+        progressPath.textContent = lab.label;
+      }
+
+      function renderPanel() {
+        var lab = LAB[currentPath], st = states[currentPath];
+        cmdPanel.innerHTML = "";
+        if (st.finished) {
+          var done = document.createElement("div");
+          done.className = "cp-done";
+          done.textContent = "✓ Seluruh 7 langkah jalur " + lab.label + " selesai. Penyimpanan eksternal terpasang dan dapat digunakan.";
+          cmdPanel.appendChild(done);
+          return;
+        }
+        var step = lab.steps[st.step];
+        var head = document.createElement("div");
+        head.innerHTML =
+          '<div class="cp-step">Langkah ' + (st.step + 1) + " dari 7 · Jalur " + lab.label + "</div>" +
+          "<h3>" + esc(step.title) + "</h3>" +
+          '<p class="cp-desc">' + esc(step.desc) + "</p>";
+        cmdPanel.appendChild(head);
+        if (step.info) {
+          var info = document.createElement("div");
+          info.className = "cp-info";
+          info.textContent = step.info;
+          cmdPanel.appendChild(info);
+        }
+        if (st.cmd === step.commands.length && step.note) {
+          var note = document.createElement("p");
+          note.className = "cp-note";
+          note.innerHTML = step.note;
+          cmdPanel.appendChild(note);
+        }
+      }
+
+      /* ---------- Tab langkah berjajar (di atas, menggantikan tab modul) ---------- */
+      function renderStepTabs() {
+        var st = states[currentPath];
+        stepTabs.innerHTML = "";
+        LAB[currentPath].steps.forEach(function (step, i) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.setAttribute("role", "tab");
+          var done = st.finished || i < st.step;
+          var active = !st.finished && i === st.step;
+          b.className = "step-tab" + (active ? " active" : "") + (done ? " done" : "");
+          if (active) b.setAttribute("aria-current", "step");
+          b.innerHTML = '<span class="st-num">' + (done ? "✓" : String(i + 1)) + "</span><span>" + esc(TAB_LABELS[currentPath][i]) + "</span>";
+          b.setAttribute("aria-label", "Langkah " + (i + 1) + ": " + step.title + (done ? " (selesai)" : active ? " (sedang aktif)" : " (terkunci)"));
+          b.addEventListener("click", function () {
+            var s2 = states[currentPath];
+            if (!s2.finished && i > s2.step) {
+              printLine('<span class="out-err">Langkah ' + (i + 1) + " masih terkunci — selesaikan dulu Langkah " + (s2.step + 1) + " yang sedang aktif.</span>");
+              maybeScrollToTerm();
+            }
+            termInput.focus();
+          });
+          stepTabs.appendChild(b);
+        });
+      }
+
+      /* ---------- Pilihan code: hanya untuk langkah yang sedang aktif ----------
+         Isinya code wajib langkah aktif + pengecoh khusus langkah itu
+         (total 4 pilihan, Langkah 5 ada 5), diacak dengan urutan tetap.
+         Klik pilihan TIDAK menjalankan perintah — hanya memasukkannya ke input. */
+      function mulberry(seed) {
+        return function () {
+          seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+          var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+          t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+          return ((t ^ t >>> 14) >>> 0) / 4294967296;
+        };
+      }
+      var stepChoiceCache = {};
+      function stepChoices(path, stepIdx) {
+        var key = path + ":" + stepIdx;
+        if (stepChoiceCache[key]) return stepChoiceCache[key];
+        var items = [];
+        LAB[path].steps[stepIdx].commands.forEach(function (c, ci) {
+          items.push({ cmd: c.cmd, guided: true, idx: ci });
+        });
+        (EXTRAS[path][stepIdx] || []).forEach(function (cmd) {
+          items.push({ cmd: cmd, guided: false, idx: -1 });
+        });
+        var rnd = mulberry((path === "iscsi" ? 7000 : 9000) + stepIdx * 131);
+        for (var i = items.length - 1; i > 0; i--) {
+          var j = Math.floor(rnd() * (i + 1));
+          var tmp = items[i]; items[i] = items[j]; items[j] = tmp;
+        }
+        stepChoiceCache[key] = items;
+        return items;
+      }
+
+      /* Semua code yang dikenali simulasi (terpandu kedua jalur + pengecoh):
+         dipakai untuk membedakan "code salah" dari perintah tak dikenal. */
+      var knownCmds = null;
+      function isKnownCommand(cmd) {
+        if (!knownCmds) {
+          knownCmds = {};
+          ["iscsi", "nfs"].forEach(function (k) {
+            LAB[k].steps.forEach(function (s) { s.commands.forEach(function (c) { knownCmds[c.cmd] = true; }); });
+            (LAB[k].distractors || []).forEach(function (d) { knownCmds[d.cmd] = true; });
+            (EXTRAS[k] || []).forEach(function (arr) { arr.forEach(function (c) { knownCmds[c] = true; }); });
+          });
+        }
+        return !!knownCmds[cmd];
+      }
+
+      function currentHint() {
+        var st = states[currentPath];
+        if (st.finished) return "";
+        var per = HINTS[currentPath];
+        if (!per || !per[st.step]) return "";
+        return per[st.step][st.cmd] || "";
+      }
+      function printHint() {
+        var h = currentHint();
+        if (h) printLine('<span class="out-hint">Petunjuk: ' + esc(h) + "</span>");
+      }
+
+      function renderChips() {
+        var st = states[currentPath];
+        var label = document.getElementById("chipsLabel");
+        cmdChips.innerHTML = "";
+        if (st.finished) {
+          if (label) label.textContent = "Pilihan perintah:";
+          var p = document.createElement("p");
+          p.className = "chips-empty";
+          p.textContent = "Jalur " + LAB[currentPath].label + " sudah selesai — tidak ada pilihan code lagi.";
+          cmdChips.appendChild(p);
+          return;
+        }
+        var choices = stepChoices(currentPath, st.step);
+        if (label) label.textContent = "Pilihan code untuk Langkah " + (st.step + 1) + " (" + choices.length + " pilihan) — klik untuk memasukkan ke input:";
+        choices.forEach(function (item) {
+          var b = document.createElement("button");
+          b.type = "button";
+          var isDone = item.guided && item.idx < st.cmd;
+          b.className = "cmd-chip" + (isDone ? " done-chip" : "");
+          b.innerHTML = (isDone ? '<span class="run-ico">✓</span>' : "") + "<span>" + esc(item.cmd) + "</span>";
+          b.setAttribute("aria-label", "Masukkan perintah ke baris input terminal: " + item.cmd);
+          b.addEventListener("click", function () {
+            termInput.value = item.cmd;
+            termInput.focus();
+            try { termInput.setSelectionRange(termInput.value.length, termInput.value.length); } catch (e) {}
+          });
+          cmdChips.appendChild(b);
+        });
+      }
+
+      function render() { renderStepTabs(); renderSteps(); renderPanel(); renderChips(); }
+
+      /* ---------- Command execution ---------- */
+      function resolveOut(out, st) {
+        return typeof out === "function" ? out(st) : out;
+      }
+
+      /* Perintah terpandu hanya berjalan dari sini — yaitu setelah pengguna
+         memasukkan perintahnya (lewat chip atau ketikan sendiri) dan menekan Enter. */
+      function runGuided(cmdObj) {
+        if (busy) return;
+        busy = true;
+        printPrompt(cmdObj.cmd);
+        setTimeout(function () {
+          printOutput(resolveOut(cmdObj.out, states[currentPath]));
+          if (cmdObj.sets === "connected") states[currentPath].connected = true;
+          if (cmdObj.sets === "mounted") states[currentPath].mounted = true;
+          advance();
+          busy = false;
+          render();
+          maybeScrollToTerm();
+        }, 260);
+      }
+
+      function advance() {
+        var lab = LAB[currentPath], st = states[currentPath];
+        st.cmd++;
+        if (st.cmd >= lab.steps[st.step].commands.length) {
+          printLine('<span class="out-ok">— Langkah ' + (st.step + 1) + " selesai ✓ —</span>");
+          st.step++;
+          st.cmd = 0;
+          if (st.step >= lab.steps.length) {
+            st.finished = true;
+            finishText.textContent = lab.finishText;
+            otherPathBtn.textContent = "Coba jalur " + lab.otherLabel;
+            finishBanner.classList.add("show");
+            printLine('<span class="out-ok">*** PRAKTIKUM SELESAI: penyimpanan eksternal terpasang dan dapat digunakan ***</span>');
+            finishBanner.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        }
+        printLine("&nbsp;");
+      }
+
+      function maybeScrollToTerm() {
+        if (window.innerWidth <= 900) {
+          document.querySelector(".term-card").scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      }
+
+      /* ---------- Free typing ---------- */
+      function dynamicDf(st) {
+        var lines = DF_BASE.slice();
+        if (st.mounted) {
+          if (currentPath === "iscsi") lines.push("/dev/sdb        9.8G   61K  9.3G   1% /mnt/storage-iscsi");
+          else lines.push("192.168.56.10:/srv/nfs/share   50G  8.2G   39G  18% /mnt/nfs-share");
+        }
+        return lines.join("\n");
+      }
+
+      function handleFree(raw) {
+        var cmd = raw.trim();
+        if (!cmd) { printPrompt(""); return; }
+        var st = states[currentPath];
+
+        // If the typed command is exactly the next guided command, run it as guided.
+        if (!st.finished) {
+          var nextCmd = LAB[currentPath].steps[st.step].commands[st.cmd];
+          if (nextCmd && cmd === nextCmd.cmd) { runGuided(nextCmd); return; }
+        }
+
+        printPrompt(cmd);
+        var lower = cmd.toLowerCase();
+
+        if (lower === "clear") { termBody.innerHTML = ""; return; }
+        if (lower === "help") {
+          printOutput([
+            "Perintah bebas yang dikenali simulasi ini:",
+            "  help            menampilkan bantuan ini",
+            "  lsblk           melihat perangkat blok (disk iSCSI muncul setelah login)",
+            "  df -h           melihat filesystem yang ter-mount",
+            "  whoami          menampilkan user aktif",
+            "  hostname        menampilkan nama VM",
+            "  clear           membersihkan layar terminal",
+            "Setiap langkah hanya menyediakan 4–5 pilihan code di bawah terminal (Langkah 5 ada 5): klik pilihan untuk memasukkannya ke input, lalu tekan Enter untuk menjalankannya. Kalau code yang dimasukkan salah, terminal akan memberi tahu dan menampilkan petunjuk untuk langkah yang sedang aktif."
+          ].join("\n"));
+          return;
+        }
+        if (lower === "lsblk") { printOutput(lsblkText(currentPath === "iscsi" && st.connected)); return; }
+        if (lower === "df -h" || lower === "df") { printOutput(dynamicDf(st)); return; }
+        if (lower === "whoami") { printOutput("lab"); return; }
+        if (lower === "hostname") { printOutput("vm-client"); return; }
+        if (lower === "pwd") { printOutput("/home/lab"); return; }
+
+        if (isKnownCommand(cmd)) {
+          if (!st.finished) {
+            printLine('<span class="out-err">✗ Code salah — perintah itu bukan yang dibutuhkan Langkah ' + (st.step + 1) + " saat ini, jadi progres tidak berubah.</span>");
+            printHint();
+          } else {
+            printLine('<span class="out-dim">(Jalur ini sudah selesai — perintah itu tidak mengubah apa pun.)</span>');
+          }
+          return;
+        }
+        printLine('<span class="out-err">bash: ' + esc(cmd.split(" ")[0]) + ": perintah tidak dikenali dalam simulasi ini — ketik \"help\" untuk daftar perintah bebas.</span>");
+        if (!st.finished) printHint();
+      }
+
+      function submitTyped() {
+        if (busy) return;
+        var val = termInput.value;
+        termInput.value = "";
+        handleFree(val);
+      }
+      document.getElementById("termForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        submitTyped();
+      });
+      termInput.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); submitTyped(); }
+      });
+
+      /* ---------- Path switching & reset ---------- */
+      function switchPath(path) {
+        if (busy || path === currentPath) return;
+        currentPath = path;
+        document.getElementById("tab-iscsi").setAttribute("aria-selected", path === "iscsi" ? "true" : "false");
+        document.getElementById("tab-nfs").setAttribute("aria-selected", path === "nfs" ? "true" : "false");
+        var st = states[path];
+        if (st.finished) {
+          finishText.textContent = LAB[path].finishText;
+          otherPathBtn.textContent = "Coba jalur " + LAB[path].otherLabel;
+          finishBanner.classList.add("show");
+        } else {
+          finishBanner.classList.remove("show");
+        }
+        welcome();
+        if (st.step > 0 || st.cmd > 0) {
+          printLine("Melanjutkan progres jalur " + LAB[path].label + " yang tersimpan di sesi ini: langkah " + (Math.min(st.step + 1, 7)) + " dari 7.", "out-dim");
+          printLine("&nbsp;");
+        }
+        render();
+      }
+
+      document.getElementById("tab-iscsi").addEventListener("click", function () { switchPath("iscsi"); });
+      document.getElementById("tab-nfs").addEventListener("click", function () { switchPath("nfs"); });
+      otherPathBtn.addEventListener("click", function () { switchPath(currentPath === "iscsi" ? "nfs" : "iscsi"); });
+
+      document.getElementById("resetBtn").addEventListener("click", function () {
+        if (busy) return;
+        states[currentPath] = freshState();
+        finishBanner.classList.remove("show");
+        welcome();
+        render();
+      });
+
+      termBody.addEventListener("click", function () { termInput.focus(); });
+
+      /* ---------- Laporan praktikum: download ---------- */
+      function sanitizeFilePart(s) {
+        return s.trim().replace(/\s+/g, "-").replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 40);
+      }
+      function pathReportLines(key) {
+        var lab = LAB[key], st = states[key];
+        var doneCount = st.finished ? 7 : st.step;
+        var lines = [];
+        lines.push("Jalur " + lab.label + " — " + (st.finished ? "SELESAI (7 dari 7 langkah)" : doneCount + " dari 7 langkah selesai"));
+        lines.push("-".repeat(56));
+        lab.steps.forEach(function (step, i) {
+          var done = st.finished || i < st.step;
+          var doing = !done && i === st.step && (st.cmd > 0);
+          var status = done ? "SELESAI" : (doing ? "SEBAGIAN (" + st.cmd + " dari " + step.commands.length + " perintah)" : "BELUM");
+          lines.push((i + 1) + ". [" + status + "] " + step.title);
+          step.commands.forEach(function (c) { lines.push("   $ " + c.cmd); });
+        });
+        if (st.finished) {
+          lines.push("");
+          lines.push("Hasil: " + lab.finishText);
+        }
+        return lines;
+      }
+      function buildReportText() {
+        var nama = document.getElementById("inputNama").value.trim();
+        var nim = document.getElementById("inputNim").value.trim();
+        var kelas = document.getElementById("inputKelas").value.trim();
+        var now = new Date();
+        var tanggal = now.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+        var jam = now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+        var anyFinished = states.iscsi.finished || states.nfs.finished;
+        var L = [];
+        L.push("LAPORAN PRAKTIKUM DEMONSTRASI");
+        L.push("Pemasangan Penyimpanan Eksternal pada Virtual Machine melalui iSCSI/NFS");
+        L.push("=".repeat(72));
+        L.push("");
+        L.push("IDENTITAS");
+        L.push("-".repeat(56));
+        L.push("Nama  : " + (nama || "-"));
+        L.push("NIM   : " + (nim || "-"));
+        L.push("Kelas : " + (kelas || "-"));
+        L.push("");
+        L.push("Tanggal pengerjaan : " + tanggal + ", pukul " + jam);
+        L.push("Media praktikum    : Lab simulasi berbasis web (terminal simulasi, tanpa VM di laptop)");
+        L.push("Sistem             : Ubuntu 24.04 (VM client) — 192.168.56.20");
+        L.push("Server storage     : 192.168.56.10 (iSCSI :3260, NFS :2049)");
+        L.push("Jaringan           : Host-Only 192.168.56.0/24");
+        L.push("");
+        L.push("TUJUAN");
+        L.push("-".repeat(56));
+        L.push("Memasang penyimpanan eksternal dari server storage ke virtual machine");
+        L.push("melalui iSCSI (block-level) dan NFS (file-level), memverifikasinya dengan");
+        L.push("lsblk dan df -h, menguji baca-tulis data, serta mengonfigurasi automount");
+        L.push("melalui /etc/fstab.");
+        L.push("");
+        L.push("LANGKAH DAN HASIL PRAKTIKUM");
+        L.push("-".repeat(56));
+        pathReportLines("iscsi").forEach(function (l) { L.push(l); });
+        L.push("");
+        pathReportLines("nfs").forEach(function (l) { L.push(l); });
+        L.push("");
+        L.push("KESIMPULAN");
+        L.push("-".repeat(56));
+        if (anyFinished) {
+          L.push("Penyimpanan eksternal berhasil terpasang dan dapat digunakan pada jalur");
+          L.push("yang telah diselesaikan. iSCSI tampil sebagai disk lokal yang perlu");
+          L.push("diformat lalu di-mount, sedangkan NFS tampil sebagai folder bersama dari");
+          L.push("share server tanpa perlu format. Setelah terpasang, cek disk dengan");
+          L.push("lsblk, cek kapasitas dengan df -h, lalu uji baca dan tulis data.");
+        } else {
+          L.push("Praktikum belum diselesaikan sampai tuntas pada sesi ini. Selesaikan");
+          L.push("7 langkah pada minimal satu jalur (iSCSI atau NFS) di terminal simulasi,");
+          L.push("lalu unduh kembali laporan ini agar status langkahnya tercatat selesai.");
+        }
+        L.push("");
+        L.push("=".repeat(72));
+        L.push("Laporan ini dibuat dari Lab VM iSCSI NFS (simulasi praktikum berbasis web).");
+        return L.join("\n");
+      }
+      document.getElementById("downloadReportBtn").addEventListener("click", function () {
+        var nama = document.getElementById("inputNama").value.trim();
+        var nim = document.getElementById("inputNim").value.trim();
+        var kelas = document.getElementById("inputKelas").value.trim();
+        var statusEl = document.getElementById("reportStatus");
+        var text = buildReportText();
+        var blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        var part = sanitizeFilePart(nim) || sanitizeFilePart(nama) || "iSCSI-NFS";
+        a.href = url;
+        a.download = "Laporan-Praktikum-iSCSI-NFS-" + part + ".txt";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        if (!nama || !nim || !kelas) {
+          statusEl.textContent = "Laporan diunduh — ada kolom identitas yang masih kosong, lengkapi di file-nya ya.";
+          statusEl.className = "report-status warn";
+        } else {
+          statusEl.textContent = "Laporan berhasil diunduh ✓";
+          statusEl.className = "report-status ok";
+        }
+      });
+
+      /* ---------- Init ---------- */
+      welcome();
+      render();
+    </script>
+  </body>
+</html>
