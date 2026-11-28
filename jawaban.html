@@ -180,7 +180,7 @@
         box-shadow: var(--shadow);
         margin: 0 0 30px;
       }
-      .path-nav a {
+      .path-nav a, .path-nav button {
         display: inline-flex;
         align-items: center;
         min-height: 40px;
@@ -188,18 +188,22 @@
         border-radius: 8px;
         font-weight: 600;
         font-size: 0.93rem;
+        font-family: inherit;
         color: var(--ink-soft);
         text-decoration: none;
+        background: transparent;
         border: 1px solid transparent;
+        cursor: pointer;
       }
-      .path-nav a:hover { color: var(--accent); border-color: var(--line-strong); }
-      .path-nav a.active {
+      .path-nav a:hover, .path-nav button:hover { color: var(--accent); border-color: var(--line-strong); }
+      .path-nav a.active, .path-nav button.active {
         background: var(--navy);
         color: #eaf4f0;
       }
       @media (prefers-color-scheme: dark) {
-        .path-nav a.active { background: var(--accent-soft); color: var(--accent); }
+        .path-nav a.active, .path-nav button.active { background: var(--accent-soft); color: var(--accent); }
       }
+      section.path[hidden] { display: none; }
 
       /* ---------- Path sections ---------- */
       section.path { margin: 0 0 40px; scroll-margin-top: 84px; }
@@ -357,6 +361,7 @@
       @media print {
         body { background: #ffffff; }
         .path-nav, .copy-btn, .back-link { display: none; }
+        section.path[hidden] { display: block; }
         .step, .identity, .hasil { box-shadow: none; break-inside: avoid; }
       }
     </style>
@@ -383,9 +388,9 @@
       <p class="note"><strong>Catatan:</strong> alamat IP contoh <code>192.168.56.10</code> dan device contoh <code>/dev/sdb</code> disesuaikan dengan hasil pengecekan di VM.</p>
 
       <nav class="path-nav" aria-label="Pilih jalur">
-        <a href="#jalur-iscsi" data-nav="jalur-iscsi" class="active">Jalur iSCSI</a>
-        <a href="#jalur-nfs" data-nav="jalur-nfs">Jalur NFS</a>
-        <a href="#hasil" data-nav="hasil">Hasil yang Diharapkan</a>
+        <button type="button" data-tab="jalur-iscsi" class="active" aria-pressed="true">Jalur iSCSI</button>
+        <button type="button" data-tab="jalur-nfs" aria-pressed="false">Jalur NFS</button>
+        <a href="#hasil">Hasil yang Diharapkan</a>
       </nav>
 
       <!-- ================= JALUR iSCSI ================= -->
@@ -486,7 +491,7 @@ df -h</code></pre>
       </section>
 
       <!-- ================= JALUR NFS ================= -->
-      <section class="path" id="jalur-nfs">
+      <section class="path" id="jalur-nfs" hidden>
         <div class="path-head">
           <h2>Jalur NFS</h2>
           <span class="path-tag">nfs-common</span>
@@ -628,25 +633,26 @@ df -h</code></pre>
           });
         });
 
-        // Highlight the nav link for the section in view.
-        var links = document.querySelectorAll(".path-nav a[data-nav]");
-        var sections = [];
-        links.forEach(function (a) {
-          var el = document.getElementById(a.getAttribute("data-nav"));
-          if (el) sections.push({ link: a, el: el });
-        });
-        function onScroll() {
-          var pos = window.scrollY + 140;
-          var current = sections.length ? sections[0] : null;
-          sections.forEach(function (s) {
-            if (s.el.offsetTop <= pos) current = s;
+        // Path tabs: show only the selected path (iSCSI or NFS).
+        var tabs = document.querySelectorAll(".path-nav button[data-tab]");
+        function showPath(id) {
+          tabs.forEach(function (btn) {
+            var on = btn.getAttribute("data-tab") === id;
+            btn.classList.toggle("active", on);
+            btn.setAttribute("aria-pressed", on ? "true" : "false");
           });
-          sections.forEach(function (s) {
-            s.link.classList.toggle("active", s === current);
+          ["jalur-iscsi", "jalur-nfs"].forEach(function (pid) {
+            var el = document.getElementById(pid);
+            if (el) el.hidden = pid !== id;
           });
         }
-        window.addEventListener("scroll", onScroll, { passive: true });
-        onScroll();
+        tabs.forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            showPath(btn.getAttribute("data-tab"));
+          });
+        });
+        // Deep link: #jalur-nfs opens the NFS path directly.
+        if (window.location.hash === "#jalur-nfs") showPath("jalur-nfs");
       })();
     </script>
   </body>
